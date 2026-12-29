@@ -11,6 +11,12 @@ export async function parseFile(file) {
     const {text}=await extractText(doc,{mergePages:true})
     if(text.trim().length<40) throw new Error('No readable text. Paste the resume instead.')
     return text.slice(0,24000)
-  } finally { await doc.destroy() }
+  }finally {
+  if (typeof doc.destroy === 'function') {
+    await doc.destroy()
+  } else if (typeof doc.loadingTask?.destroy === 'function') {
+    await doc.loadingTask.destroy()
+  }
+}
 }
 
