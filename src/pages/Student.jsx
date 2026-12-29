@@ -1,46 +1,68 @@
 import React,{useState} from 'react'
 import {Link,useLocation} from 'react-router-dom'
-import {Search,FileUp,FileText,Plus,CalendarDays,CheckCircle2} from 'lucide-react'
+import {FileUp,FileText,Plus,CalendarDays,CheckCircle2,ArrowUpRight} from 'lucide-react'
 import {Head,Tags,Badge,Panel,Empty,Button,Field,Modal,usePortal,useTask} from '../components/UI'
-import {JobRow,JobModal,Mark} from '../components/Opportunity'
-import {csv,labels,day,live,upcoming,overlap} from '../lib/metrics'
+import {JobTable,JobModal,RoleTitle} from '../components/Opportunity'
+import {Table,SearchBox,Filter,ClearFilters,StatusFilter,PeriodFilter} from '../components/Table'
+import {csv,day,live,upcoming} from '../lib/metrics'
+import {windowsFor} from '../lib/insights'
 import {upload,savePdf} from '../lib/client'
 
 export function Listings(){
-  const {data,me}=usePortal(),{pathname,search}=useLocation()
+  const {data}=usePortal(),{pathname,search}=useLocation()
   const saved=pathname==='/saved'
-  const [query,setQuery]=useState(''),[kind,setKind]=useState(''),[sort,setSort]=useState('match')
+  const [query,setQuery]=useState(''),[kind,setKind]=useState(''),[state,setState]=useState('')
   const [selected,setSelected]=useState(()=>data.opportunities.find(j=>j.id===new URLSearchParams(search).get('job')))
-  const filtered=data.opportunities.filter(j=>(saved?data.bookmarks.some(b=>b.opportunity_id===j.id):live(j))
-    &&(!kind||j.type===kind)&&[j.company,j.title,j.location,...j.required_skills].join(' ').toLowerCase().includes(query.toLowerCase()))
-  filtered.sort((a,b)=>sort==='date'?a.deadline.localeCompare(b.deadline):overlap(me.skills,b.required_skills).percent-overlap(me.skills,a.required_skills).percent)
-  return <><Head title={saved?'Saved jobs':'Explore opportunities'} sub="Match percentages show how many required skills appear in the student profile."/>
-    <div className="filters"><label className="search"><Search size={18}/><input aria-label="Find opportunities" placeholder="Search by role, company, location or skill" value={query} onChange={e=>setQuery(e.target.value)}/></label>
-      <select aria-label="Opportunity type" value={kind} onChange={e=>setKind(e.target.value)}><option value="">All types</option><option>Internship</option><option>Placement</option></select>
-      <select aria-label="Sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="match">Best match</option><option value="date">Deadline first</option></select></div>
-    <Panel title={filtered.length+(filtered.length===1?' opportunity':' opportunities')}>{filtered.map(job=><JobRow job={job} key={job.id} open={setSelected}/>)}
-      {!filtered.length&&<Empty title={saved?'No saved jobs found':'No matching opportunities'}>{saved?<Link to="/opportunities" className="more">Explore open roles</Link>:<button className="more" onClick={()=>{setQuery('');setKind('')}}>Reset filters</button>}</Empty>}
+  const jobs=data.opportunities.filter(j=>saved?data.bookmarks.some(b=>b.opportunity_id===j.id):live(j))
+  const submitted=new Set(data.applications.map(a=>a.opportunity_id))
+  const filtered=jobs.filter(j=>(!kind||j.type===kind)&&(!state||(state==='applied'?submitted.has(j.id):!submitted.has(j.id)))
+    &&[j.company,j.title,j.location,...j.required_skills].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  return <><Head title={saved?'Saved jobs':'Opportunities'} sub="Skill match compares the required skills with the skills on the profile."/>
+    <Panel>
+      <div className="filters">
+        <SearchBox value={query} onChange={setQuery} placeholder="Search roles, companies, locations or skills"/>
+        <Filter label="Opportunity type" value={kind} onChange={setKind}><option value="">All types</option><option>Internship</option><option>Placement</option></Filter>
+        <Filter label="Application status" value={state} onChange={setState}><option value="">All statuses</option><option value="new">Not applied</option><option value="applied">Applied</option></Filter>
+      </div>
+      <JobTable jobs={filtered} open={setSelected} empty={jobs.length?<ClearFilters onClear={()=>{setQuery('');setKind('');setState('')}}/>:saved?<Empty title="No saved roles yet."><Link to="/opportunities" className="btn secondary">Explore opportunities</Link></Empty>:<Empty title="No open roles at the moment."/>}/>
     </Panel>
     {selected&&<JobModal job={selected} close={()=>setSelected(null)}/>}
   </>
 }
 export function Applications(){
+  return <><Head title="Applications" sub="Review progress, interview times and ATS feedback."/><Panel><ApplicationTable/></Panel></>
+}
+export function ApplicationTable({compact=false}){
   const {data,mutate}=usePortal(),{search}=useLocation()
-  const [filter,setFilter]=useState(new URLSearchParams(search).get('status')||'')
-  const [id,setId]=useState(new URLSearchParams(search).get('id')),[busy,run]=useTask()
-  const apps=data.applications.filter(a=>!filter||filter===a.status)
+  const params=new URLSearchParams(compact?'':search)
+  const [filter,setFilter]=useState(params.get('status')||''),[q,setQ]=useState(''),[days,setDays]=useState(params.get('days')||'')
+  const [id,setId]=useState(params.get('id')),[busy,run]=useTask()
+  const jobs=new Map(data.opportunities.map(j=>[j.id,j]))
+  const all=days?windowsFor(data.applications,Number(days)).current:data.applications
+  const apps=all.map(a=>({...a,job:jobs.get(a.opportunity_id)})).filter(a=>(!filter||filter===a.status)&&
+    [a.job?.title,a.job?.company].join(' ').toLowerCase().includes(q.trim().toLowerCase()))
   const selected=apps.find(a=>a.id===id)
-  return <><Head title="My applications" sub="Review progress, interviews and ATS feedback.">
-    <select aria-label="Status" value={filter} onChange={e=>setFilter(e.target.value)}><option value="">All statuses</option>{Object.keys(labels).slice(0,6).map(k=><option key={k} value={k}>{labels[k]}</option>)}</select></Head>
-    <Panel>{apps.map(a=>{
-      const job=data.opportunities.find(j=>j.id===a.opportunity_id)
-      return <button key={a.id} className="listrow" onClick={()=>setId(a.id)}><Mark company={job?.company}/><div className="grow"><h3>{job?.title}</h3><p>{job?.company} · {day(a.created_at)} · ATS {a.ats_score??'—'}%</p>{a.interview_at&&<p>Interview · {day(a.interview_at,true)}</p>}</div><Badge status={a.status}/></button>
-    })}{!apps.length&&<Empty title="No applications here"><Link to="/opportunities" className="more">Explore opportunities</Link></Empty>}</Panel>
-    {selected&&<Modal title={data.opportunities.find(j=>j.id===selected.opportunity_id)?.title||'Application'} close={()=>setId(null)}><div className="stack">
-      <Badge status={selected.status}/><h2>ATS match · {selected.ats_score}%</h2><p>{selected.ai_feedback_json?.summary}</p>
+  const columns=[
+    {key:'title',label:'Opportunity',sort:a=>a.job?.title,render:a=><RoleTitle job={a.job}/>},
+    {key:'date',label:'Applied',className:'num',sort:a=>a.created_at,render:a=>day(a.created_at)},
+    {key:'ats',label:'ATS score',className:'num',sort:a=>a.ats_score,render:a=>a.ats_score==null?'—':a.ats_score+'%'},
+    {key:'interview',label:'Interview',className:'num',sort:a=>a.interview_at,render:a=>day(a.interview_at,true)},
+    {key:'status',label:'Status',sort:a=>a.status,render:a=><Badge status={a.status}/>},
+    {key:'go',label:'',className:'end',render:()=> <ArrowUpRight size={15}/>}
+  ]
+  return <>
+    {!compact&&<div className="filters"><SearchBox value={q} onChange={setQ} placeholder="Search roles or companies"/><StatusFilter value={filter} onChange={setFilter}/><PeriodFilter value={days} onChange={setDays}/></div>}
+    <Table label="Applications" compact={compact} rows={compact?apps.sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,5):apps}
+      columns={columns} initial={['date','desc']} onOpen={row=>setId(row.id)}
+      empty={data.applications.length?<ClearFilters onClear={()=>{setQ('');setFilter('');setDays('')}}/>:<Empty title="No applications submitted yet."><Link to="/opportunities" className="btn secondary">Explore opportunities</Link></Empty>}/>
+    {selected&&<Modal drawer title="Application details" close={()=>setId(null)}><div className="stack">
+      <div className="rowline"><RoleTitle job={selected.job}/></div>
+      <Badge status={selected.status}/>
+      <dl className="specs"><dt>Applied</dt><dd>{day(selected.created_at,true)}</dd><dt>ATS match</dt><dd>{selected.ats_score==null?'—':selected.ats_score+'%'}</dd>
+        {selected.interview_at&&<><dt>Interview</dt><dd>{day(selected.interview_at,true)}</dd></>}</dl>
+      <p>{selected.ai_feedback_json?.summary}</p>
       {selected.ai_feedback_json?.missing_skills?.length>0&&<div><h3>Missing skills</h3><Tags items={selected.ai_feedback_json.missing_skills}/></div>}
       {selected.ai_feedback_json?.improvement_tips?.map((tip,i)=><p key={i}>{i+1}. {tip}</p>)}
-      {selected.interview_at&&<p>Interview · {day(selected.interview_at,true)}</p>}
       {['applied','shortlisted','interview'].includes(selected.status)&&<Button kind="danger" busy={busy} onClick={()=>{if(confirm('Withdraw this application permanently?'))run(async()=>{await mutate('change_application',{app_id:selected.id,decision:'withdrawn'},'Application withdrawn');setId(null)})}}>Withdraw application</Button>}
     </div></Modal>}
   </>
@@ -69,8 +91,8 @@ export function Profile(){
       <label className="drop"><FileUp/><b>{me.resume_url?'Replace PDF':'Upload resume'}</b><span>PDF · 5 MB maximum</span><input type="file" accept=".pdf,application/pdf" onChange={add} disabled={busy}/></label>
       {me.resume_url&&<Button kind="secondary" onClick={()=>run(()=>savePdf(me.resume_url))}><FileText size={17}/>Download resume</Button>}
       <p className="hint">{demo?'Local demo files stay in memory until reload.':'Use selectable text and up to 15 pages. Existing applications retain the PDF submitted.'}</p>
-      <Link to="/scanner" className="more">Open ATS scanner →</Link>
-    </div></Panel><Panel title="Skill map"><div className="pad"><Tags items={me.skills}/></div></Panel></div></div>
+      <Link to="/scanner" className="more">Open ATS scanner <ArrowUpRight size={14}/></Link>
+    </div></Panel><Panel title="Skill map"><div className="pad">{me.skills.length?<Tags items={me.skills}/>:<Empty title="No skills listed."><Button kind="secondary" onClick={()=>document.querySelector('textarea[name=skills]').focus()}>Add skills</Button></Empty>}</div></Panel></div></div>
   </>
 }
 export function Calendar(){
@@ -86,9 +108,9 @@ export function Calendar(){
     })
   }
   return <><Head title="Campus drives" sub="Upcoming drives and scheduled interviews in local time.">{admin&&<Button onClick={()=>setCreating(true)}><Plus size={16}/>Add drive</Button>}</Head>
-    <Panel>{events.map(e=><div key={e.id} className="listrow wrap"><CalendarDays size={22}/><div className="grow"><h3>{e.title}</h3><p>{day(e.starts_at,true)} · {e.venue}</p><p>{e.details}</p></div>
-      {admin&&e.type==='Drive'?<Button kind="danger" busy={busy} onClick={()=>{if(confirm('Cancel this drive?'))run(()=>mutate('cancel',{id:e.id},'Drive cancelled'))}}>Cancel drive</Button>:<Badge tone="blue">{e.type}</Badge>}
+    <Panel>{events.map(e=><div key={e.id} className="listrow wrap"><CalendarDays size={22}/><div className="grow"><h3>{e.title}</h3><p><time>{day(e.starts_at,true)}</time> · {e.venue}</p><p>{e.details}</p></div>
+      {admin&&e.type==='Drive'?<Button kind="danger" busy={busy} onClick={()=>{if(confirm('Cancel this drive?'))run(()=>mutate('cancel',{id:e.id},'Drive cancelled'))}}>Cancel drive</Button>:<Badge tone="neutral">{e.type}</Badge>}
     </div>)}{!events.length&&<Empty title="Nothing scheduled"/>}</Panel>
-    {creating&&<Modal title="New campus drive" close={()=>setCreating(false)}><form className="stack" onSubmit={create}><Field label="Title" name="title" required maxLength={120}/><Field label="Venue" name="venue" required maxLength={150}/><Field label="Start time" name="starts_at" type="datetime-local" required/><Field label="Details" name="details" maxLength={1000}/><Button busy={busy}>Publish drive</Button></form></Modal>}
+    {creating&&<Modal drawer title="New campus drive" close={()=>setCreating(false)}><form className="stack" onSubmit={create}><Field label="Title" name="title" required maxLength={120}/><Field label="Venue" name="venue" required maxLength={150}/><Field label="Start time" name="starts_at" type="datetime-local" required/><Field label="Details" name="details" maxLength={1000}/><Button busy={busy}>Publish drive</Button></form></Modal>}
   </>
 }

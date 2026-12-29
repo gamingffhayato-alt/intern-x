@@ -20,11 +20,11 @@ export default function Copilot({open}){
     })
   }
   if(!open)return null
-  return <Modal title="AI Copilot" close={()=>setChat(false)}>
+  return <Modal drawer title="AI Copilot" close={()=>setChat(false)}>
     <p className="hint">{demo?'Demo uses a sample answer for each role.':'Messages and relevant campus data go to Groq or OpenRouter. Avoid sensitive information.'}</p>
-    <div className="chat">{!messages.length&&<><Sparkles size={32}/><h2>How can I help?</h2><button className="prompt" onClick={()=>setDraft(tips[me.role])}>{tips[me.role]}</button></>}
-      {messages.map((m,i)=><p key={i} className={m.role}>{m.text}</p>)}{busy&&<p>Thinking…</p>}<div ref={end}/>
+    <div className="chat">{!messages.length&&<><Sparkles size={18}/><h3>Suggested question</h3><button className="prompt" onClick={()=>setDraft(tips[me.role])}>{tips[me.role]}</button></>}
+      {messages.map((m,i)=><p key={i} className={m.role}>{m.text}</p>)}{busy&&<div className="pulse" aria-label="Preparing response"/>}<div ref={end}/>
     </div>
-    <form className="flex gap-2" onSubmit={send}><input placeholder="Ask Copilot..." value={draft} maxLength={3000} onChange={e=>setDraft(e.target.value)}/><Button disabled={busy||!draft.trim()} aria-label="Send message"><Send size={17}/></Button></form>
+    <form className="flex gap-2" onSubmit={send}><input aria-label="Ask Copilot" placeholder="Ask Copilot…" value={draft} maxLength={3000} onChange={e=>setDraft(e.target.value)}/><Button disabled={busy||!draft.trim()} aria-label="Send message"><Send size={17}/></Button></form>
   </Modal>
 }

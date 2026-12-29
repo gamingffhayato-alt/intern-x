@@ -74,7 +74,7 @@ export default function App(){
   let body
   if(error)body=<main className="center"><Panel><h2>Workspace unavailable</h2><p>{error}</p><Button onClick={()=>location.reload()}>Retry</Button><Button kind="ghost" onClick={logout}>Sign out</Button></Panel></main>
   else if(uid===null)body=<Auth/>
-  else if(!me||me.id!==uid)body=<Loading/>
+  else if(!me||me.id!==uid)body=<Loading role={demo?uid:null}/>
   else if(me.role!=='student'&&!me.verified)body=<Auth pending/>
   else body=<Layout key={uid}><Routes>
     <Route path="/" element={<Dashboard/>}/>

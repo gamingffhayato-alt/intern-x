@@ -29,13 +29,22 @@ intern-x/
     main.jsx
     App.jsx
     styles.css
+    fonts/
+      geist-latin.woff2
+      geist-mono-latin.woff2
+      OFL.txt
     lib/
+      insights.js
+      review.js
       client.js
       demo.js
       metrics.js
       resume.js
     components/
       Layout.jsx
+      Table.jsx
+      People.jsx
+      ListingTable.jsx
       UI.jsx
       Copilot.jsx
       Opportunity.jsx
@@ -51,9 +60,19 @@ intern-x/
   tests/
     api.test.js
     metrics.test.js
+    insights.test.js
 ```
 
 For a quick demo, jump to [Local development](#4-local-development). The separately supplied HTML preview opens without installation. It uses sample data, local keyword matching, a fixed question bank, role-specific sample replies and hash navigation. Its scanner accepts pasted text only. Refreshing resets the preview. Companies, roles, salaries, dates and student outcomes are examples.
+
+### Using the workspace
+
+- Press Ctrl+K or Command+K to find pages, roles and companies. Use the arrow keys and Enter to choose a result. Escape closes the search or an open drawer.
+- Choose **Demo workspace** in the sidebar to try a student, industry partner, academician or placement cell account in demo mode. The account menu resets the sample data. The theme and collapsed sidebar preferences are stored on this device.
+- The overview counts visible submissions created in the selected local calendar period, including today, and compares them with the preceding period of equal length. Stage counts use the current status of each submission. An interview count shows applications currently at that stage, regardless of the interview date. Status links for students and recruiters open the filtered list.
+- The Recharts line shows the daily mean ATS score of submissions with a score. Days without scores have no point. The dashed line is the mean over all scored submissions in the period. Volume counts all visible submissions. Standalone practice scans are separate.
+- Sort columns with the header buttons. Select a row to inspect details and use Escape to close. At small widths the table scrolls horizontally within its panel.
+- In the scanner, select a role or paste a custom description. The source app supports selectable-text PDFs. The standalone demo uses pasted or sample text and a local keyword check. The report separates the provider score from the fraction of required skills found. Line edits use local wording checks and link back to the editable text. Rescan after an edit. Editing the text does not replace a stored PDF.
 
 ## 2. Supabase setup
 

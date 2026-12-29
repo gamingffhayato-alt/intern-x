@@ -39,9 +39,16 @@ function seed(){
     job('17','Amazon','Operations Intern','Pune','₹34,000 / mo','SQL,Excel'),
     job('18','Adobe','Web Developer Intern','Remote','₹44,000 / mo','HTML,CSS,JavaScript','Internship','recruiter','pending')]
   const app=(n,status,student_id='student',ats_score=82,i=0)=>({id:student_id+n,student_id,opportunity_id:String(n),status,ats_score,
-    interview_at:status==='interview'?at(i+1,14):null,created_at:at(-i-1),ai_feedback_json:{summary:'Strong project experience. Quantify results for the most relevant work.',improvement_tips:['Add a measurable outcome to a recent project.']}})
-  const applications=['shortlisted','interview','applied','applied','shortlisted','applied','interview','shortlisted','applied','rejected','applied','applied'].map((s,i)=>app(i+6,s,'student',91-i*2,i))
-  applications.push(app(1,'applied','s3',87),app(1,'shortlisted','s4',76),app(3,'placed','s3',93),app(2,'applied','s4',72))
+    interview_at:status==='interview'?at(i+1,14):null,created_at:at(-([1,3,5,8,10,13,16,19,21,24,26,29][i]??(i+1))),ai_feedback_json:{summary:'Strong project experience. Quantify results for the most relevant work.',improvement_tips:['Add a measurable outcome to a recent project.']}})
+  const applications=['shortlisted','interview','applied','applied','shortlisted','applied','interview','shortlisted','applied','rejected','applied','applied'].map((s,i)=>app(i+6,s,'student',[92,86,89,80,83,77,85,73,78,81,70,74][i],i))
+  applications.push(app(1,'applied','s3',87,3),app(1,'shortlisted','s4',76,4),app(3,'placed','s3',93,6),app(2,'applied','s4',72,8))
+  const history=['UI Developer','UX Assistant','Web Engineer','Cloud Intern','Data Intern','Backend Intern','Design Intern','QA Analyst']
+  history.forEach((title,i)=>{
+    const j=job(String(i+19),['Adobe','Microsoft','Stripe','Google'][i%4],title,'Remote','₹48,000 / mo','React,Git','Internship','recruiter','closed')
+    j.deadline=at(-27-i*3).slice(0,10)
+    opportunities.push(j)
+    applications.push(app(i+19,i%3===2?'withdrawn':'rejected','student',[76,82,79,68,77,73,71,75][i],31+i*3))
+  })
   const drives=[{id:'d1',title:'Microsoft campus drive',venue:'Main auditorium',starts_at:at(3,10),details:'Bring a student ID and a copy of the resume.'},
     {id:'d2',title:'Portfolio review workshop',venue:'Innovation lab',starts_at:at(5,12),details:'Bring a project to present to a mentor.'}]
   const assessments=[{id:'q1',opportunity_id:'6',student_id:'student',score:80,completed_at:at(-1)},{id:'q2',opportunity_id:'8',student_id:'student',score:100,completed_at:at(-5)}]

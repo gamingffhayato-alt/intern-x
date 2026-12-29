@@ -1,7 +1,7 @@
 import React,{useState} from 'react'
 import {ArrowRight,Clock3,ShieldCheck} from 'lucide-react'
 import {supabase,unwrap,configured} from '../lib/client'
-import {Logo,Panel,Field,Button,usePortal,useTask} from '../components/UI'
+import {Logo,ThemeToggle,Panel,Field,Button,usePortal,useTask} from '../components/UI'
 export default function Auth({pending}){
   const [signup,setSignup]=useState(false)
   const [sent,setSent]=useState(false)
@@ -18,9 +18,9 @@ export default function Auth({pending}){
       } else await unwrap(auth.signInWithPassword({email,password}))
     })
   }
-  return <main className="center auth"><Panel><Logo/>
+  return <main className="center auth"><Panel><div className="between"><Logo/><ThemeToggle/></div>
     {!configured?<><h1>Connect Supabase</h1><p>Set both public Supabase variables and rebuild. Local demo mode is available through the development server without credentials.</p></>:pending?<><Clock3/><h1>Approval pending</h1><p>The placement cell must verify this account before access is enabled.</p><Button onClick={()=>run(refresh)} busy={busy}>Check approval</Button><Button kind="ghost" onClick={logout}>Sign out</Button></>:sent?<><ShieldCheck/><h1>Check email</h1><p>Follow the confirmation link, then sign in to Intern X.</p><Button onClick={()=>{setSent(false);setSignup(false)}}>Back to sign in</Button></>:<>
-    <h1>{signup?'Create an account':'Welcome back'}</h1><p>Campus careers and industry opportunities in one place.</p>
+    <h1>{signup?'Create an account':'Sign in to Intern X'}</h1>
     <form onSubmit={submit} className="stack">
       {signup&&<><Field name="full_name" label="Full name" required maxLength={100}/>
       <Field label="Role"><select name="role"><option value="student">Student</option><option value="recruiter">Industry partner</option><option value="faculty">Academician</option></select></Field>

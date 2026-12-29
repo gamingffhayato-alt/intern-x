@@ -25,6 +25,6 @@ export default function Assessments(){
         <form onSubmit={submit} className="pad stack">{quiz.questions.map((q,i)=><fieldset key={i} disabled={busy}>
           <legend>{i+1}. {q.question}</legend>{q.options.map((s,k)=><label key={k} className="option"><input required type="radio" name={'q'+i} checked={answers[i]===k} onChange={()=>setAnswers({...answers,[i]:k})}/>{s}</label>)}
         </fieldset>)}<Button busy={busy}>Submit answers</Button></form>}
-    </Panel><Panel title="Completed assessments">{history.map(q=><div key={q.id} className="listrow"><div className="grow"><h3>{data.opportunities.find(j=>j.id===q.opportunity_id)?.title||'Assessment'}</h3><p>{day(q.completed_at)}</p></div><Badge tone="green">{q.score}%</Badge></div>)}{!history.length&&<Empty title="No results yet"/>}</Panel></div>
+    </Panel><Panel title="Completed assessments">{history.map(q=><div key={q.id} className="listrow"><div className="grow"><h3>{data.opportunities.find(j=>j.id===q.opportunity_id)?.title||'Assessment'}</h3><p><time>{day(q.completed_at)}</time></p></div><Badge tone="green"><span className="mono">{q.score}%</span></Badge></div>)}{!history.length&&<Empty title="No completed assessments yet.">{jobs.length>0&&!quiz&&<Button busy={busy} kind="secondary" onClick={start}>Start assessment</Button>}</Empty>}</Panel></div>
   </>
 }

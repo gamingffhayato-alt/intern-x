@@ -2,7 +2,7 @@ export const roles={student:'Student',recruiter:'Industry partner',faculty:'Acad
 export const labels={applied:'Applied',shortlisted:'Shortlisted',interview:'Interview',rejected:'Rejected',placed:'Placed',withdrawn:'Withdrawn',open:'Open',pending:'Pending',closed:'Closed'}
 export const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10)
 export const live=job=>job.status==='open' && job.deadline>=today()
-export const day=(value,time=false)=>value?new Date(value).toLocaleString('en-IN',{day:'numeric',month:'short',...(time?{hour:'numeric',minute:'2-digit'}:{})}):'—'
+export const day=(value,time=false)=>value?new Date(/^\d{4}-\d{2}-\d{2}$/.test(value)?value+'T00:00:00':value).toLocaleString('en-IN',{day:'numeric',month:'short',...(time?{hour:'numeric',minute:'2-digit'}:{})}):'—'
 export const csv=s=>[...new Map(s.split(',').map(v=>v.trim()).filter(Boolean).map(v=>[v.toLowerCase(),v])).values()]
 export const overlap=(skills,required)=>{
   const known=new Set(skills.map(s=>s.trim().toLowerCase()))

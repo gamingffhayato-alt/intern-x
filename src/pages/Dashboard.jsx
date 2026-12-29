@@ -1,106 +1,126 @@
-import React,{useState} from 'react'
+import React,{useState,useRef,useEffect} from 'react'
 import {Link} from 'react-router-dom'
-import {ArrowRight,Files,Bookmark,CalendarCheck,UserRoundCheck,BriefcaseBusiness,Users,GraduationCap,CheckCheck,CalendarDays,Building2,Clock,ClipboardList} from 'lucide-react'
-import {usePortal,Panel,More,Empty,Badge,Head} from '../components/UI'
-import {JobRow,JobModal,Mark} from '../components/Opportunity'
-import {cohort,upcoming,day,labels,live,overlap} from '../lib/metrics'
+import {LineChart,Line,CartesianGrid,XAxis,YAxis,Tooltip,ReferenceLine,BarChart,Bar} from 'recharts'
+import {ArrowUpRight,ArrowDownRight,Minus,CalendarDays,Files,ScanLine,BookmarkCheck,MessagesSquare,ChevronDown,ArrowRight,ChartNoAxesCombined} from 'lucide-react'
+import {Head,Panel,Empty,More,usePortal} from '../components/UI'
+import {JobModal,JobTable} from '../components/Opportunity'
+import {live,overlap,labels} from '../lib/metrics'
+import {windowsFor,average,seriesFor} from '../lib/insights'
+import {ApplicationTable} from './Student'
+import {ApplicantTable} from './Recruiter'
+import {Records} from './Faculty'
+import {Approvals} from './Admin'
 
-function Flight(){
-  return <svg className="flight" viewBox="0 0 490 196" fill="none" aria-hidden="true">
-    <defs>
-      <linearGradient id="paper" x1="180" y1="35" x2="397" y2="170" gradientUnits="userSpaceOnUse"><stop stopColor="#ab95ff"/><stop offset="1" stopColor="#5330d9"/></linearGradient>
-      <linearGradient id="paper2" x1="212" y1="79" x2="364" y2="118" gradientUnits="userSpaceOnUse"><stop stopColor="#8464f7"/><stop offset="1" stopColor="#4d24ca"/></linearGradient>
-    </defs>
-    <circle cx="324" cy="107" r="137" stroke="#d9cdff" strokeOpacity=".7"/>
-    <circle cx="324" cy="107" r="108" stroke="white" strokeOpacity=".78"/>
-    <circle cx="324" cy="107" r="84" fill="#daccff" opacity=".53"/>
-    <path d="M0 181C72 105 157 195 189 130C210 87 133 83 153 126C178 180 253 110 275 95" stroke="#9478ed" strokeWidth="2" strokeDasharray="5 7" strokeLinecap="round"/>
-    <path d="M64 69a14 14 0 0 1 14-13 24 24 0 0 1 46-1 17 17 0 0 1 19 14Z M380 147a13 13 0 0 1 14-13 26 26 0 0 1 50 1 15 15 0 0 1 17 12Z" fill="white" opacity=".8"/>
-    <path d="M197 79 394 27 270 107Z" fill="url(#paper)"/>
-    <path d="M270 107 394 27 281 163Z" fill="#4620b7"/>
-    <path d="M281 163 298 113 394 27Z" fill="#7455e9"/>
-    <path d="M298 113 394 27 341 153Z" fill="url(#paper2)"/>
-    <path d="M197 79 394 27 270 107M298 113 394 27" stroke="#fbfaff" strokeOpacity=".65" strokeWidth="1.6" strokeLinejoin="round"/>
-    {[[177,38,10],[230,144,7],[425,64,12],[366,174,6],[84,110,6]].map(([x,y,r],i)=><path key={i} transform={'translate('+x+' '+y+') scale('+r/10+')'} d="M0-11Q1-1 10 0Q1 1 0 11Q-1 1-10 0Q-1-1 0-11" fill={i%2?'white':'#9476ff'}/>)}
-  </svg>
+const actions={
+  student:['Explore opportunities','/opportunities'],recruiter:['Manage listings','/postings'],
+  faculty:['View skill gaps','/analytics'],admin:['Review listings','/moderation']
 }
-export function Stats({items}){
-  return <div className="stats">{items.map(([label,n,Icon,color,path])=>{
-    const Item=path?Link:'div'
-    return <Item key={label} className={'panel stat '+color} to={path}><span><Icon size={22}/></span><div><p>{label}</p><strong>{n}</strong></div></Item>
+const metrics=[
+  ['Applications',Files,rows=>rows.length],
+  ['Shortlisted',BookmarkCheck,rows=>rows.filter(r=>r.status==='shortlisted').length],
+  ['Interviews',MessagesSquare,rows=>rows.filter(r=>r.status==='interview').length],
+  ['Avg. ATS score',ScanLine,average]
+]
+function Stats({current,previous,days}){
+  return <div className="stats">{metrics.map(([label,Icon,compute])=>{
+    const value=compute(current),before=compute(previous),pct=compute===average
+    const diff=before==null||value==null?null:value-before
+    const Arrow=diff===0?Minus:diff>0?ArrowUpRight:ArrowDownRight
+    return <section className="stat" key={label}>
+      <h3><Icon/>{label}</h3>
+      <div className="reading">{value==null?'—':value+(pct?'%':'')}</div>
+      <div className="trend">{diff==null?'Insufficient data':<>
+        <span className="mono" aria-label={(diff>0?'Increase of ':diff<0?'Decrease of ':'No change, ')+Math.abs(diff)+(pct?' points':'')}><Arrow size={13}/>{Math.abs(diff)}{pct?' pts':''}</span> vs prev. {days}d
+      </>}</div>
+    </section>
   })}</div>
 }
-function Breakdown({apps}){
-  const groups=[['applied','#7655ec'],['shortlisted','#27b789'],['interview','#508bfa'],['placed','#16a2b7'],['rejected','#ff9a66'],['withdrawn','#a8afc1']]
-  let pos=0
-  const values=groups.map(([key,color])=>{
-    const count=apps.filter(a=>a.status===key).length
-    const start=pos
-    pos+=apps.length?count*100/apps.length:0
-    return {key,color,count,start,end:pos}
-  }).filter(v=>v.count)
-  return <Panel title="Application status" className="breakdown">
-    <div className="chartwrap"><div className="donut" style={{background:values.length?'conic-gradient('+values.map(v=>v.color+' '+v.start+'% '+v.end+'%').join(',')+')':'#f1f1fa'}}><div><strong>{apps.length}</strong><span>Total</span></div></div>
-    <div className="legend">{values.map(({key,color,count})=><Link key={key} to={'/applications?status='+key}><i style={{background:color}}/>{labels[key]}<b>{count}</b></Link>)}{!values.length&&<p>No applications yet</p>}</div></div>
-    <Link className="chartlink" to="/applications">Track applications <ArrowRight size={15}/></Link>
+function ChartTip({active,payload,label}){
+  const point=payload?.[0]
+  if(!active||point?.value==null)return null
+  return <div className="chart-tip"><span>{label}</span><b>{point.value}{point.dataKey==='score'?'% ATS':' applications'}</b></div>
+}
+function Performance({rows,days,now,action}){
+  const [type,setType]=useState('score'),ref=useRef(null)
+  const [width,setWidth]=useState(540)
+  const isScore=type==='score',avg=average(rows)
+  useEffect(()=>{
+    const node=ref.current
+    const measure=()=>setWidth(Math.max(180,Math.floor(node.getBoundingClientRect().width)))
+    measure()
+    const observer=new ResizeObserver(measure)
+    observer.observe(node)
+    return ()=>observer.disconnect()
+  },[])
+  const points=seriesFor(rows,days,now)
+  const min=Math.min(...points.filter(p=>p.score!==null).map(p=>p.score),70)
+  const floor=Math.max(0,Math.floor(min/10)*10-10)
+  const Chart=isScore?LineChart:BarChart
+  const ticks=points.filter((p,i)=>i===0||i===days-1||i%Math.ceil((days-1)/(width>460?5:3))===0).map(p=>p.label)
+  const empty=!rows.length||(isScore&&avg==null)
+  return <Panel className="performance" title={isScore?'ATS performance':'Application volume'} action={
+    <div className="segmented">{[['score','ATS score'],['count','Volume']].map(([key,label])=>
+      <button key={key} aria-pressed={type===key} onClick={()=>setType(key)}>{label}</button>)}</div>}>
+    <div className="plot" ref={ref}>
+      {empty?<Empty icon={ChartNoAxesCombined} title={isScore?'No scored applications in this period.':'No applications in this period.'}>{action}</Empty>:
+      <div role="img" aria-label={isScore?'Daily average ATS scores, period average '+avg+'%':'Daily volume, '+rows.length+' applications total'}>
+        <Chart width={width} height={181} data={points} margin={{top:12,right:24,bottom:0,left:0}}>
+          <CartesianGrid stroke="var(--line)" vertical={false} strokeDasharray="3 4"/>
+          <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={10} height={30} ticks={ticks} minTickGap={12} stroke="var(--sub)" padding={{left:10,right:0}}/>
+          <YAxis tickLine={false} axisLine={false} tickMargin={8} width={40} stroke="var(--sub)" allowDecimals={false} unit={isScore?'%':''} domain={isScore?[floor,100]:[0,'auto']} tickCount={5}/>
+          <Tooltip content={<ChartTip/>} isAnimationActive={false} cursor={isScore?{stroke:'var(--muted)',strokeDasharray:'3 4'}:{fill:'var(--hover)'}}/>
+          {isScore&&<ReferenceLine y={avg} stroke="var(--muted)" strokeDasharray="5 5"/>}
+          {isScore?<Line dataKey="score" type="monotone" strokeWidth={2} dot={{r:3,fill:'var(--surface)',strokeWidth:1.7}} activeDot={{r:4,fill:'var(--fg)',stroke:'var(--surface)'}} connectNulls stroke="var(--fg)" isAnimationActive={false}/>:
+            <Bar dataKey="count" fill="var(--fg)" maxBarSize={20} radius={[2,2,0,0]} isAnimationActive={false}/>}
+        </Chart>
+      </div>}
+    </div>
+    {!empty&&<div className="legend"><i/>{isScore?'Daily average':'Applications'}{isScore&&<><i className="dashed"/>Period average <b className="mono">{avg}%</b></>}</div>}
   </Panel>
 }
-function Agenda(){
-  const {data}=usePortal()
-  const next=upcoming(data).slice(0,3)
-  return <Panel title="Upcoming events" action={<More to="/calendar"/>}><div className="events">{next.map(e=><Link key={e.id} to="/calendar">
-    <span className="date"><small>{new Date(e.starts_at).toLocaleString('en',{month:'short'})}</small><b>{new Date(e.starts_at).getDate()}</b></span>
-    <div><h3>{e.title}</h3><p>{new Date(e.starts_at).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})} · {e.venue}</p></div>
-  </Link>)}{!next.length&&<Empty title="No upcoming events"/>}</div></Panel>
+function Distribution({rows,role,days,action}){
+  const grouped=['applied','shortlisted','interview','placed','rejected','withdrawn'].map((key,i)=>({
+    key,color:'var(--stage'+i+')',count:rows.filter(r=>r.status===key).length
+  })).filter(item=>item.count||['applied','shortlisted','interview','placed'].includes(item.key))
+  const to=role==='student'?'/applications':role==='recruiter'?'/applicants':null
+  return <Panel title="Application status" className="distribution" action={<More to={to||'/analytics'}>{to?'View all':'Analytics'}</More>}>
+    {rows.length?<div className="distribution-body">
+      <div className="segments" aria-hidden="true">{grouped.filter(g=>g.count).map(g=><span key={g.key} style={{flex:g.count,background:g.color}}/>)}</div>
+      <div className="stage-list">{grouped.map(({key,color,count})=>{
+        const content=<><i style={{background:color}}/><span className="grow">{labels[key]}</span><b>{count}</b><small>{Math.round(100*count/rows.length)}%</small></>
+        return to?<Link key={key} to={to+'?status='+key+'&days='+days}>{content}</Link>:<div key={key}>{content}</div>
+      })}</div>
+    </div>:<Empty title="No applications in this period.">{action}</Empty>}
+  </Panel>
 }
-function StudentHome(){
-  const {me,data}=usePortal(),[selected,setSelected]=useState()
-  const apps=data.applications,count=s=>apps.filter(a=>a.status===s).length
-  const jobs=data.opportunities.filter(j=>live(j)&&!apps.some(a=>a.opportunity_id===j.id))
-    .sort((a,b)=>overlap(me.skills,b.required_skills).percent-overlap(me.skills,a.required_skills).percent)
-  const saved=data.bookmarks.filter(b=>data.opportunities.some(j=>j.id===b.opportunity_id))
-  return <>
-    <div className="hero"><Flight/><div><h1>Welcome back, {me.full_name.split(' ')[0]}! <span>👋</span></h1>
-      <p>{me.verified?'Here’s what’s happening with your campus placements.':'Complete your academic profile to get verified for applications.'}</p>
-      <Link className="btn primary" to={me.verified?'/opportunities':'/profile'}>{me.verified?'Explore opportunities':'Complete profile'}<ArrowRight size={16}/></Link>
-    </div></div>
-    <Stats items={[[ 'Applications',apps.length,Files,'purple','/applications'],['Shortlisted',count('shortlisted'),UserRoundCheck,'mint','/applications?status=shortlisted'],['Interviews',count('interview'),CalendarCheck,'sky','/applications?status=interview'],['Saved jobs',saved.length,Bookmark,'peach','/saved']]}/>
-    <div className="split">
-      <div className="stack">
-        <Panel title="Recommended for you" action={<More to="/opportunities"/>}>
-          {jobs.slice(0,3).map(job=><JobRow key={job.id} job={job} open={setSelected}/>)}
-          {!jobs.length&&<Empty title="No new matches yet">Open listings will appear here.</Empty>}
-        </Panel>
-        <Panel title="Recent applications" action={<More to="/applications"/>}>
-          {apps.slice(0,4).map(a=>{const j=data.opportunities.find(job=>job.id===a.opportunity_id);return <Link key={a.id} to={'/applications?id='+a.id} className="listrow"><Mark company={j?.company}/><div className="grow"><h3>{j?.title}</h3><p>{j?.company} · {day(a.created_at)}</p></div><Badge status={a.status}/></Link>})}
-          {!apps.length&&<Empty title="No applications yet"/>}
-        </Panel>
-      </div>
-      <div className="stack"><Breakdown apps={apps}/><Agenda/></div>
-    </div>
-    {selected&&<JobModal job={selected} close={()=>setSelected(null)}/>}
-  </>
+function StudentQueue(){
+  const {me,data}=usePortal()
+  const [job,setJob]=useState(null),[recent,setRecent]=useState(false)
+  const submitted=new Set(data.applications.map(a=>a.opportunity_id))
+  const fit=j=>overlap(me.skills,j.required_skills).percent
+  const jobs=data.opportunities.filter(j=>live(j)&&!submitted.has(j.id)).sort((a,b)=>fit(b)-fit(a)).slice(0,5)
+  return <Panel className="queue">
+    <div className="panel-head"><div className="tabs">
+      <button aria-pressed={!recent} onClick={()=>setRecent(false)}>Recommended roles</button>
+      <button aria-pressed={recent} onClick={()=>setRecent(true)}>Recent applications</button>
+    </div><More to={recent?'/applications':'/opportunities'}/></div>
+    {recent?<ApplicationTable compact/>:<JobTable jobs={jobs} open={setJob} compact empty={<Empty title="No new roles available."><Link className="btn secondary" to="/opportunities">All opportunities</Link></Empty>}/>}
+    {job&&<JobModal job={job} close={()=>setJob(null)}/>}
+  </Panel>
 }
 export default function Dashboard(){
-  const {me,data}=usePortal()
-  if(me.role==='student')return <StudentHome/>
-  const recruit=me.role==='recruiter',admin=me.role==='admin'
-  const jobs=data.opportunities,apps=data.applications,{students,placed,verified,demand}=cohort(data)
-  const approvals=data.profiles.filter(p=>['recruiter','faculty'].includes(p.role)&&!p.verified)
-  const items=recruit?[
-    ['Live listings',jobs.filter(live).length,BriefcaseBusiness,'purple','/postings'],['Applicants',apps.length,Users,'mint','/applicants'],
-    ['Interviews',apps.filter(a=>a.status==='interview').length,CalendarDays,'sky','/calendar'],['In review',jobs.filter(j=>j.status==='pending').length,Clock,'peach','/postings']
-  ]:[
-    ['Students',students.length,GraduationCap,'purple','/students'],['Placed',placed,CheckCheck,'mint','/analytics'],
-    [admin?'Pending approvals':'Verified',admin?approvals.length:verified,Users,'sky',admin?'/approvals':'/students'],
-    ['Open roles',jobs.filter(live).length,Building2,'peach',admin?'/moderation':'/analytics']
-  ]
-  return <><Head title={recruit?'Recruitment overview':admin?'Placement overview':me.department+' overview'} sub={me.full_name+' · '+(recruit?'Industry partner':admin?'Placement cell':'Faculty')}>
-    <Link className="btn primary" to={recruit?'/postings':admin?'/approvals':'/students'}>{recruit?'Manage listings':admin?'Review accounts':'Verify records'}<ArrowRight size={16}/></Link>
-  </Head><Stats items={items}/><div className="split"><div className="stack">
-    {recruit||admin?<Panel title={admin?'Listing review':'Recent listings'} action={<More to={admin?'/moderation':'/postings'}/>}>
-      {jobs.slice().sort((a,b)=>Number(b.status==='pending')-Number(a.status==='pending')).slice(0,6).map(j=><Link className="listrow" key={j.id} to={admin?'/moderation':'/applicants?job='+j.id}><Mark company={j.company}/><div className="grow"><h3>{j.title}</h3><p>{j.company} · {apps.filter(a=>a.opportunity_id===j.id).length} applications</p></div><Badge status={j.status}/></Link>)}
-      {!jobs.length&&<Empty title="No listings yet"/>}
-    </Panel>:<Panel title="Industry demand" action={<More to="/analytics"/>}>{demand.slice(0,6).map(s=><div className="listrow" key={s.name}><ClipboardList size={18}/><div className="grow"><b>{s.name}</b><p>{s.coverage} of {students.length} students list this skill</p></div><Badge tone="blue">{s.jobs} jobs</Badge></div>)}{!demand.length&&<Empty title="No live demand"/>}</Panel>}
-    </div><div className="stack"><Agenda/></div></div></>
+  const {me,data}=usePortal(),[days,setDays]=useState(30)
+  const now=new Date(),{current,previous}=windowsFor(data.applications,days,now)
+  const [label,to]=actions[me.role]
+  const action=days<90?<button className="btn secondary" onClick={()=>setDays(90)}>Show last 90 days</button>:<Link className="btn secondary" to={to}>{label}</Link>
+  return <>
+    <Head title="Overview"><div className="actions">
+      <label className="range"><CalendarDays/><select aria-label="Overview period" value={days} onChange={e=>setDays(Number(e.target.value))}>
+        {[7,30,90].map(n=><option key={n} value={n}>Last {n} days</option>)}</select><ChevronDown/></label>
+      <Link to={to} className="btn primary">{label}<ArrowRight/></Link>
+    </div></Head>
+    <Stats current={current} previous={previous} days={days}/>
+    <div className="charts"><Performance rows={current} days={days} now={now} action={action}/><Distribution rows={current} days={days} role={me.role} action={action}/></div>
+    {me.role==='student'?<StudentQueue/>:me.role==='recruiter'?<ApplicantTable compact/>:me.role==='faculty'?<Records compact/>:<Approvals compact/>}
+  </>
 }
