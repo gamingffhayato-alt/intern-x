@@ -48,7 +48,13 @@ function db(userToken) {
           const {text}=await extractText(doc,{mergePages:true})
           if(text.trim().length<40) throw new Error()
           return text.slice(0,24000)
-        } finally { await doc.destroy() }
+        } finally {
+  if (typeof doc.destroy === 'function') {
+    await doc.destroy()
+  } else if (typeof doc.loadingTask?.destroy === 'function') {
+    await doc.loadingTask.destroy()
+  }
+}
       } catch { throw new ApiError(422,'Use a text-based, unlocked PDF of up to 15 pages.') }
     }
   }
