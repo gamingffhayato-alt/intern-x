@@ -86,7 +86,7 @@ export default function Scanner(){
       </div>}>
         <form onSubmit={scan} className="pad stack">
           <fieldset disabled={busy} className="stack">
-            {me.resume_url&&!offline&&<Button type="button" kind="secondary" onClick={()=>read()}><FileText/>Use saved PDF</Button>}
+            {me.resume_url&&!offline&&<Button type="button" kind="secondary" onClick={()=>read()}><FileText/>Load saved resume</Button>}
             <div className="editor">
               <div ref={gutter} aria-hidden="true">{resume.split('\n').map((_,i)=>i+1).join('\n')}</div>
               <textarea ref={editor} aria-label="Resume text" wrap="off" value={resume} onChange={e=>update(e.target.value)} onScroll={e=>{gutter.current.scrollTop=e.currentTarget.scrollTop}}

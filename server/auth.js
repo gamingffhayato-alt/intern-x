@@ -1,3 +1,4 @@
+import {readResume} from '../src/lib/resume.js'
 import { ApiError, uuid } from './validation.js'
 
 const timeout = () => AbortSignal.timeout(10000)
@@ -41,20 +42,7 @@ function db(userToken) {
       if (bytes.length>5242880 || String.fromCharCode(...bytes.slice(0,5))!=='%PDF-')
         throw new ApiError(422,'Expected a PDF up to 5 MB.')
       try {
-        const {extractText,getDocumentProxy}=await import('unpdf')
-        const doc=await getDocumentProxy(bytes)
-        try {
-          if(doc.numPages>15) throw new Error()
-          const {text}=await extractText(doc,{mergePages:true})
-          if(text.trim().length<40) throw new Error()
-          return text.slice(0,24000)
-        } finally {
-  if (typeof doc.destroy === 'function') {
-    await doc.destroy()
-  } else if (typeof doc.loadingTask?.destroy === 'function') {
-    await doc.loadingTask.destroy()
-  }
-}
+        return await readResume(bytes)
       } catch { throw new ApiError(422,'Use a text-based, unlocked PDF of up to 15 pages.') }
     }
   }
